@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tempo Solare Vero • Mappa Azimutale San Giorgio del Sannio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; }
+    .solar-time { font-size: 1.9rem; font-weight: 700; letter-spacing: 2px; }
+    .highlight { background-color: #991b1b !important; color: white; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.85; } }
+    table td, table th { padding: 14px 10px; }
+  </style>
+</head>
+<body class="bg-zinc-950 text-white min-h-screen">
+  <div class="max-w-6xl mx-auto p-6">
+    <!-- HEADER CON SELECT LINGUA -->
+    <div class="flex justify-between items-center mb-4">
+      <div></div>
+      <select id="language-select" class="bg-zinc-800 text-white border border-zinc-600 rounded-2xl px-4 py-2 text-sm font-medium focus:outline-none focus:border-emerald-400">
+        <option value="it">🇮🇹 Italiano</option>
+        <option value="en">🇬🇧 English</option>
+      </select>
+    </div>
+
+    <h1 id="title" class="text-4xl font-bold text-center mb-2 flex items-center justify-center gap-3">
+      ⏰ Tempo Solare Vero in Tempo Reale
+    </h1>
+    <p id="subtitle" class="text-center text-emerald-400 text-xl mb-6">Mappa Azimutale • San Giorgio del Sannio e tutti i paesi entro 30 km</p>
+
+    <!-- TOP 5 -->
+    <div id="top5" class="bg-red-900/30 border border-red-500 rounded-3xl p-5 mb-8">
+      <h2 id="top5-title" class="text-red-400 text-lg font-semibold mb-3 flex items-center gap-2">
+        🔥 Top 5 Paesi più Pomeridiani
+      </h2>
+      <div id="top5-content" class="grid grid-cols-5 gap-3 text-sm"></div>
+    </div>
+
+    <div class="bg-zinc-900 rounded-3xl p-6 mb-8 text-center" id="info"></div>
+
+    <table class="w-full border-collapse text-sm">
+      <thead>
+        <tr class="bg-zinc-800 text-emerald-300">
+          <th id="th-comune" class="p-4 text-left rounded-tl-2xl">Comune</th>
+          <th id="th-long" class="p-4 text-center">Longitudine</th>
+          <th id="th-diff" class="p-4 text-center">Diff. vs San Giorgio</th>
+          <th id="th-time" class="p-4 text-center">Tempo Solare Vero</th>
+          <th id="th-angle" class="p-4 text-center">Angolo Orario</th>
+          <th id="th-pos" class="p-4 text-center rounded-tr-2xl">Posizione Sole</th>
+        </tr>
+      </thead>
+      <tbody id="table-body" class="text-base"></tbody>
+    </table>
+
+    <div id="footer-text" class="mt-10 text-xs text-zinc-400 max-w-md mx-auto text-center">
+      Calcolo basato su longitudine (4 minuti per grado) + Equazione del Tempo.<br>
+      Aggiornamento automatico ogni 30 secondi • Valido per orologi solari e osservazioni astronomiche.
+    </div>
+  </div>
+
+  <script>
+    const centerLon = 14.8531296;
+
+    const locations = [ /* elenco completo invariato */ 
+      { name: "San Giorgio del Sannio", lon: 14.8531296 },
+      { name: "Benevento", lon: 14.7811740 },
+      { name: "Avellino", lon: 14.7954883 },
+      { name: "Ariano Irpino", lon: 15.0875798 },
+      { name: "Montesarchio", lon: 14.6412780 },
+      { name: "Mercogliano", lon: 14.7362560 },
+      { name: "Solofra", lon: 14.8484630 },
+      { name: "Sant'Agata de' Goti", lon: 14.4984629 },
+      { name: "Monteforte Irpino", lon: 14.7134690 },
+      { name: "Cervinara", lon: 14.6168570 },
+      { name: "Grottaminarda", lon: 15.0598518 },
+      { name: "Mirabella Eclano", lon: 14.9941900 },
+      { name: "Airola", lon: 14.5556210 },
+      { name: "Avella", lon: 14.6014074 },
+      { name: "Montella", lon: 15.0187592 },
+      { name: "Apice", lon: 14.9320555 },
+      { name: "Mugnano del Cardinale", lon: 14.6365740 },
+      { name: "Guardia Sanframondi", lon: 14.5977090 },
+      { name: "Forino", lon: 14.7370555 },
+      { name: "Montemiletto", lon: 14.9082962 },
+      { name: "Baiano", lon: 14.6176666 },
+      { name: "Nusco", lon: 15.0848646 },
+      { name: "Altavilla Irpina", lon: 14.7784077 },
+      { name: "Volturara Irpina", lon: 14.9172490 },
+      { name: "Paduli", lon: 14.8810700 },
+      { name: "Solopaca", lon: 14.5550380 },
+      { name: "Montecalvo Irpino", lon: 15.0000000 },
+      { name: "San Marco dei Cavoti", lon: 14.8806296 },
+      { name: "Gesualdo", lon: 15.0734629 },
+      { name: "Foglianise", lon: 14.6692407 },
+      { name: "Pratola Serra", lon: 14.8536069 },
+      { name: "Ceppaloni", lon: 14.7614074 },
+      { name: "Manocalzati", lon: 14.8506296 },
+      { name: "Flumeri", lon: 15.1487777 },
+      { name: "Sturno", lon: 15.1112777 },
+      { name: "Contrada", lon: 14.7798518 },
+      { name: "Pietrelcina", lon: 14.8485363 },
+      { name: "San Giorgio la Molara", lon: 14.9312592 },
+      { name: "Montemarano", lon: 14.9986111 },
+      { name: "Quindici", lon: 14.6484444 },
+      { name: "Apollosa", lon: 14.7062592 },
+      { name: "Taurasi", lon: 14.9595370 },
+      { name: "Ponte", lon: 14.6935400 },
+      { name: "Pago Veiano", lon: 14.8723703 },
+      { name: "Paternopoli", lon: 15.0329814 },
+      { name: "Bonito", lon: 15.0023703 },
+      { name: "Pontelandolfo", lon: 14.6907400 },
+      { name: "Pannarano", lon: 14.7028148 },
+      { name: "Cautano", lon: 14.6450000 },
+      { name: "Pesco Sannita", lon: 14.8131481 },
+      { name: "Grottolella", lon: 14.7879814 },
+      { name: "Casalbore", lon: 15.0000000 },
+      { name: "Arpaia", lon: 14.5510943 },
+      { name: "Villanova del Battista", lon: 15.0000000 },
+      { name: "Fragneto Monforte", lon: 14.7640740 },
+      { name: "Marzano di Nola", lon: 14.5848703 },
+      { name: "Lapio", lon: 14.9473703 },
+      { name: "Summonte", lon: 14.7462592 },
+      { name: "Tocco Caudio", lon: 14.6354773 },
+      { name: "Carife", lon: 15.2098518 },
+      { name: "Paupisi", lon: 14.6662709 },
+      { name: "Castelpoto", lon: 14.7012592 },
+      { name: "Reino", lon: 14.8239259 },
+      { name: "Candida", lon: 14.8750000 },
+      { name: "Castel Baronia", lon: 15.1897037 },
+      { name: "Rocca San Felice", lon: 15.1661111 },
+      { name: "Torrioni", lon: 14.6800000 }
+    ];
+
+    // === TRADUZIONI ===
+    const translations = {
+      it: {
+        title: "⏰ Tempo Solare Vero in Tempo Reale",
+        subtitle: "Mappa Azimutale • San Giorgio del Sannio e tutti i paesi entro 30 km",
+        top5Title: "🔥 Top 5 Paesi più Pomeridiani",
+        thComune: "Comune",
+        thLong: "Longitudine",
+        thDiff: "Diff. vs San Giorgio",
+        thTime: "Tempo Solare Vero",
+        thAngle: "Angolo Orario",
+        thPos: "Posizione Sole",
+        footer: "Calcolo basato su longitudine (4 minuti per grado) + Equazione del Tempo.<br>Aggiornamento automatico ogni 30 secondi • Valido per orologi solari e osservazioni astronomiche."
+      },
+      en: {
+        title: "⏰ True Solar Time in Real Time",
+        subtitle: "Azimuthal Map • San Giorgio del Sannio and all towns within 30 km",
+        top5Title: "🔥 Top 5 Most Afternoon Towns",
+        thComune: "Town",
+        thLong: "Longitude",
+        thDiff: "Diff. vs San Giorgio",
+        thTime: "True Solar Time",
+        thAngle: "Hour Angle",
+        thPos: "Sun Position",
+        footer: "Calculation based on longitude (4 minutes per degree) + Equation of Time.<br>Auto-update every 30 seconds • Valid for sundials and astronomical observations."
+      }
+    };
+
+    // (le funzioni getDayOfYear, getEoTMinutes, calculateSolarTime restano IDENTICHE a prima)
+    function getDayOfYear(date) {
+      const start = new Date(date.getFullYear(), 0, 0);
+      const diff = date - start + (start.getTimezoneOffset() * 60 * 1000);
+      return Math.floor(diff / (1000 * 60 * 60 * 24));
+    }
+    function getEoTMinutes(doy) {
+      const B = 360 / 365 * (doy - 81);
+      return 9.87 * Math.sin(2 * B * Math.PI / 180) - 7.53 * Math.cos(B * Math.PI / 180) - 1.5 * Math.sin(B * Math.PI / 180);
+    }
+    function calculateSolarTime(lon, now = new Date()) {
+      const utcHours = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600;
+      const doy = getDayOfYear(now);
+      const eotHours = getEoTMinutes(doy) / 60;
+      const lonHours = lon / 15;
+      let astHours = (utcHours + lonHours + eotHours) % 24;
+      if (astHours < 0) astHours += 24;
+
+      const hh = Math.floor(astHours);
+      const mm = Math.floor((astHours - hh) * 60);
+      const ss = Math.round(((astHours - hh) * 60 - mm) * 60);
+      const timeStr = `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}:${ss.toString().padStart(2, '0')}`;
+
+      const hourAngle = 15 * (astHours - 12);
+      const positionIT = hourAngle > 0 ? "Ovest (pomeriggio)" : (hourAngle < 0 ? "Est (mattina)" : "Meridiano");
+      const positionEN = hourAngle > 0 ? "West (afternoon)" : (hourAngle < 0 ? "East (morning)" : "Meridian");
+
+      return { timeStr, hourAngle: hourAngle.toFixed(1), positionIT, positionEN, diffMin: ((lon - centerLon) * 4).toFixed(1) };
+    }
+
+    let currentLang = "it";
+
+    function updateTexts() {
+      const t = translations[currentLang];
+      document.getElementById("title").innerHTML = t.title;
+      document.getElementById("subtitle").textContent = t.subtitle;
+      document.getElementById("top5-title").innerHTML = t.top5Title;
+      document.getElementById("th-comune").textContent = t.thComune;
+      document.getElementById("th-long").textContent = t.thLong;
+      document.getElementById("th-diff").textContent = t.thDiff;
+      document.getElementById("th-time").textContent = t.thTime;
+      document.getElementById("th-angle").textContent = t.thAngle;
+      document.getElementById("th-pos").textContent = t.thPos;
+      document.getElementById("footer-text").innerHTML = t.footer;
+    }
+
+    function updateTable() {
+      const now = new Date();
+      const utcStr = now.toUTCString().slice(17, 25);
+      const italyTime = now.toLocaleString('it-IT', { timeZone: 'Europe/Rome', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      document.getElementById('info').innerHTML = `
+        <p class="text-sm text-zinc-400 mb-2">Ora UTC: <span class="font-mono">${utcStr}</span> | Ora civile Italia: <span class="font-mono">${italyTime}</span></p>
+        <p class="text-emerald-400 text-lg">${currentLang === 'it' ? 'Tempo Solare Vero calcolato in tempo reale per ogni paese' : 'True Solar Time calculated in real time for every town'}</p>
+      `;
+
+      const tbody = document.getElementById('table-body');
+      tbody.innerHTML = '';
+
+      let dataWithIndex = [];
+
+      locations.forEach(loc => {
+        const data = calculateSolarTime(loc.lon, now);
+        const angleNum = parseFloat(data.hourAngle);
+        const rowColor = Math.abs(angleNum) < 15 ? 'bg-emerald-900/40' : (Math.abs(angleNum) < 45 ? 'bg-amber-900/30' : 'bg-zinc-800');
+
+        const tr = document.createElement('tr');
+        tr.className = `border-b border-zinc-700 ${rowColor}`;
+        tr.dataset.angle = angleNum;
+        tr.innerHTML = `
+          <td class="p-4 font-medium">${loc.name}</td>
+          <td class="p-4 text-center font-mono">${loc.lon.toFixed(3)}° E</td>
+          <td class="p-4 text-center font-mono">${data.diffMin} min</td>
+          <td class="p-4 text-center solar-time text-emerald-300">${data.timeStr}</td>
+          <td class="p-4 text-center font-mono">${data.hourAngle}°</td>
+          <td class="p-4 text-center">${currentLang === 'it' ? data.positionIT : data.positionEN}</td>
+        `;
+        tbody.appendChild(tr);
+        dataWithIndex.push({ tr, angle: angleNum, name: loc.name, time: data.timeStr });
+      });
+
+      // Evidenzia il più pomeridiano
+      dataWithIndex.sort((a, b) => b.angle - a.angle);
+      dataWithIndex[0].tr.classList.add('highlight');
+
+      // Top 5
+      const top5HTML = dataWithIndex.slice(0, 5).map(item => `
+        <div class="bg-zinc-800 rounded-2xl p-3 text-center">
+          <div class="text-red-400 text-xs">🔥 ${item.name}</div>
+          <div class="text-xl font-bold text-white">${item.time}</div>
+          <div class="text-xs text-zinc-400">${item.angle}°</div>
+        </div>
+      `).join('');
+      document.getElementById('top5-content').innerHTML = top5HTML;
+    }
+
+    // Cambia lingua
+    document.getElementById('language-select').addEventListener('change', function() {
+      currentLang = this.value;
+      updateTexts();
+      updateTable(); // ricarica subito la tabella con la nuova lingua
+    });
+
+    // Avvio
+    setInterval(updateTable, 30000);
+    updateTexts();
+    updateTable();
+  </script>
+</body>
+</html>
